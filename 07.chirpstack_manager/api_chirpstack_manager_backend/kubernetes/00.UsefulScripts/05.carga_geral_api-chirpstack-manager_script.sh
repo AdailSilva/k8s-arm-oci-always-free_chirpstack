@@ -13,18 +13,19 @@
 #
 #  O QUE ENTRA
 #    C01 conta de e-mail (senha de app do Google) e cliente OAuth do Google Drive
-#        (sementes v0:, recifradas pela aplicação na 1ª subida)
-#        e pasta padrão do backup no Drive (ChirpStack/Manager)
+#        (sementes v0:, recifradas pela aplicação na 1ª subida),
+#        pasta padrão do backup no Drive (ChirpStack/Manager) e backup automático
+#        ligado: segunda a sábado, 08:00 a 20:00 de 2 em 2 horas, somente Google Drive
 #    C02 regras de alerta padrão do monitoramento (sem comunicação, bateria baixa, sinal fraco)
 #    O administrador NÃO vem da carga: a aplicação o cria no 1º boot com o banco vazio
 #    (admin@chirpstack.com.br / chirpstack, troca obrigatória no primeiro acesso).
 #
 #  SEGREDOS FORA DO GIT (o repositório é público)
 #    O C01 tem marcadores no lugar dos valores. Este script os preenche, nesta ordem:
-#      - senha de app do SMTP: só pela variável SMTP_SENHA_APP
-#        (ex.: SMTP_SENHA_APP='abcd efgh ijkl mnop' bash 05.carga_geral... --ambiente=...);
+#      - senha de app do SMTP: variável SMTP_SENHA_APP ou, na falta dela, a linha
+#        "Password:" da anotação local NOTAS_DIR/15_google_app_passwords.txt;
 #      - cliente OAuth: variáveis GOOGLE_DRIVE_CLIENT_ID e GOOGLE_DRIVE_CLIENT_SECRET ou,
-#        na falta delas, o JSON da anotação local NOTAS_DIR/21_google_drive_backup.txt
+#        na falta delas, o JSON da anotação local NOTAS_DIR/16_google_drive_backup.txt
 #        (NOTAS_DIR padrão: ~/Apps/OracleCloud/00.Useful).
 #    Sem os valores, o C01 é pulado (com aviso) e o resto da carga segue.
 #    Os valores nunca são impressos.
@@ -71,13 +72,20 @@ d = os.environ.get("NOTAS_DIR", "")
 smtp = os.environ.get("SMTP_SENHA_APP", "").replace(" ", "")
 cid = os.environ.get("GOOGLE_DRIVE_CLIENT_ID", "")
 sec = os.environ.get("GOOGLE_DRIVE_CLIENT_SECRET", "")
-try:
-    if not cid or not sec:
-        t = open(os.path.join(d, "21_google_drive_backup.txt"), encoding="utf-8").read()
+def ler(nome):
+    try:
+        return open(os.path.join(d, nome), encoding="utf-8").read()
+    except OSError:
+        return ""
+if not smtp:
+    # 15_google_app_passwords.txt: "Password:   abcd efgh ijkl mnop" (16 letras)
+    m = re.search(r'^\s*Password:\s*([a-zA-Z ]+?)\s*$', ler("15_google_app_passwords.txt"), re.M)
+    smtp = m.group(1).replace(" ", "") if m and len(m.group(1).replace(" ", "")) == 16 else ""
+if not cid or not sec:
+    for nome in ("16_google_drive_backup.txt", "21_google_drive_backup.txt"):
+        t = ler(nome)
         cid = cid or (re.findall(r'"client_id"\s*:\s*"([^"]+)"', t) or [""])[0]
         sec = sec or (re.findall(r'"client_secret"\s*:\s*"([^"]+)"', t) or [""])[0]
-except OSError:
-    pass
 v0 = lambda x: "v0:" + base64.b64encode(x.encode()).decode() if x else ""
 print(json.dumps({"smtp": v0(smtp), "cid": cid, "sec": v0(sec)}))
 PY
@@ -94,8 +102,9 @@ for F in $(ls "$CARGA"/C*.sql | sort -V); do
   NOME=$(basename "$F")
   if grep -q '__SEMENTE_\|__GOOGLE_' "$F"; then
     if [ -z "$SEMENTE_SMTP" ] || [ -z "$GOOGLE_CID" ] || [ -z "$SEMENTE_SECRET" ]; then
-      echo ">> AVISO: $NOME pulado -- senha de app do SMTP (SMTP_SENHA_APP) e/ou cliente OAuth do Google nao encontrados"
-      echo "           (defina SMTP_SENHA_APP, GOOGLE_DRIVE_CLIENT_ID, GOOGLE_DRIVE_CLIENT_SECRET ou NOTAS_DIR)."
+      echo ">> AVISO: $NOME pulado -- senha de app do SMTP e/ou cliente OAuth do Google nao encontrados"
+      echo "           (confira ${NOTAS_DIR}/15_google_app_passwords.txt e 16_google_drive_backup.txt,"
+      echo "            ou defina SMTP_SENHA_APP, GOOGLE_DRIVE_CLIENT_ID e GOOGLE_DRIVE_CLIENT_SECRET)."
       continue
     fi
     sed -e "s|__SEMENTE_SENHA_SMTP__|$SEMENTE_SMTP|g" -e "s|__GOOGLE_CLIENT_ID__|$GOOGLE_CID|g" \
@@ -110,6 +119,8 @@ echo "COMMIT;" >> "$SQL"
 
 RESUMO="SELECT 'conta de e-mail' AS item, COUNT(*) AS qtd FROM tb_configuracao_email
 UNION ALL SELECT 'cliente OAuth do Drive', COUNT(*) FROM tb_backup_google_drive WHERE client_id IS NOT NULL
+UNION ALL SELECT 'backup automatico ligado (so Drive)', COUNT(*) FROM tb_backup_agendamento WHERE ativo AND destino_drive AND NOT destino_servidor
+UNION ALL SELECT 'horarios do backup automatico', COUNT(*) FROM tb_backup_agendamento_horario
 UNION ALL SELECT 'regras de alerta', COUNT(*) FROM tb_regra_alerta
 UNION ALL SELECT 'usuarios', COUNT(*) FROM tb_usuario;"
 
