@@ -225,7 +225,8 @@ class _Selo extends StatelessWidget {
 }
 
 /// Bloco da sessão: ícone numa pílula colorida pelo assunto ([tom]), rótulo em caixa alta pequena
-/// e valor maior. [alerta] troca o tom por âmbar; [destaque] (Renovar) põe a borda e o valor no tom.
+/// e valor maior — o mesmo bloco dos demais apps, sem as variações de alerta, medidor e ação
+/// (o app do ChirpStack Manager não tem contagem regressiva nem renovação manual).
 class _Bloco extends StatelessWidget {
   const _Bloco({
     required this.icone,
@@ -233,10 +234,6 @@ class _Bloco extends StatelessWidget {
     required this.rotulo,
     required this.valor,
     this.detalhe,
-    this.alerta = false,
-    this.destaque = false,
-    this.fracao,
-    this.aoTocar,
   });
 
   final IconData icone;
@@ -244,84 +241,54 @@ class _Bloco extends StatelessWidget {
   final String rotulo;
   final String valor;
   final String? detalhe;
-  final bool alerta;
-  final bool destaque;
-  final double? fracao;
-  final VoidCallback? aoTocar;
 
   @override
   Widget build(BuildContext context) {
-    const corAlerta = Color(0xFFFBBF24);
-    final cor = alerta ? corAlerta : tom;
     final raio = BorderRadius.circular(16);
     return LayoutBuilder(
       builder: (context, limites) {
         // Dois por linha no celular; ocupa a linha inteira se não couber.
         final largura = limites.maxWidth < 330 ? limites.maxWidth : (limites.maxWidth - 8) / 2;
-        return SizedBox(
+        return Container(
           width: largura,
-          child: Material(
-            color: alerta ? corAlerta.withValues(alpha: 0.12) : Colors.white.withValues(alpha: destaque ? 0.10 : 0.06),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.06),
             borderRadius: raio,
-            child: InkWell(
-              borderRadius: raio,
-              onTap: aoTocar,
-              child: Container(
-                padding: const EdgeInsets.all(12),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 34,
+                height: 34,
                 decoration: BoxDecoration(
-                  borderRadius: raio,
-                  border: Border.all(color: alerta || destaque ? cor.withValues(alpha: 0.55) : Colors.white.withValues(alpha: 0.12)),
+                  color: tom.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: tom.withValues(alpha: 0.32)),
                 ),
-                child: Row(
+                child: Icon(icone, size: 18, color: tom),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: cor.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: cor.withValues(alpha: 0.32)),
-                      ),
-                      child: Icon(icone, size: 18, color: cor),
+                    _Linha(
+                      rotulo.toUpperCase(),
+                      const TextStyle(color: Color(0xFF94A3B8), fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.5),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _Linha(
-                            rotulo.toUpperCase(),
-                            const TextStyle(color: Color(0xFF94A3B8), fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.5),
-                          ),
-                          const SizedBox(height: 2),
-                          _Linha(
-                            valor,
-                            TextStyle(color: destaque ? cor : Colors.white, fontSize: 16.5, fontWeight: FontWeight.w700),
-                          ),
-                          if (fracao != null) ...[
-                            const SizedBox(height: 6),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(4),
-                              child: LinearProgressIndicator(
-                                value: fracao,
-                                minHeight: 5,
-                                color: cor,
-                                backgroundColor: Colors.white.withValues(alpha: 0.12),
-                              ),
-                            ),
-                          ],
-                          if (detalhe != null && detalhe!.isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text(detalhe!, style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 12, height: 1.3)),
-                          ],
-                        ],
-                      ),
-                    ),
+                    const SizedBox(height: 2),
+                    _Linha(valor, const TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.w700)),
+                    if (detalhe != null && detalhe!.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(detalhe!, style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 12, height: 1.3)),
+                    ],
                   ],
                 ),
               ),
-            ),
+            ],
           ),
         );
       },
