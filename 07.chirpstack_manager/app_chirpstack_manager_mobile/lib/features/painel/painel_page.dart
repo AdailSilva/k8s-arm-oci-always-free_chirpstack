@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:chirpstack_manager/core/format/formatos.dart';
 import 'package:chirpstack_manager/core/http/api_client.dart';
 import 'package:chirpstack_manager/core/http/json.dart';
+import 'package:chirpstack_manager/core/ui/cabecalho_boas_vindas.dart';
 import 'package:chirpstack_manager/core/ui/componentes.dart';
 import 'package:chirpstack_manager/core/ui/cores.dart';
 import 'package:chirpstack_manager/features/atuacao/agendamentos_page.dart';
@@ -75,6 +76,9 @@ class _PainelPageState extends State<PainelPage> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
+        // Boas-vindas + sessão (o cabeçalho do painel web, igual nos sistemas).
+        const CabecalhoBoasVindas(),
+        const SizedBox(height: 12),
         const TituloSecao('Dispositivos'),
         _grade([
           CartaoIndicador(rotulo: 'Cadastrados', valor: Formatos.inteiro(d.inteiro('dispositivos')), icone: Icons.sensors, aoTocar: () => widget.aoAbrirAba?.call(1)),

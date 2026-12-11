@@ -15,6 +15,7 @@ import { KpiCard } from '@/app/shared/graficos/kpi-card';
 import { PageHeader } from '@/app/shared/visual/page-header';
 import { StateTag } from '@/app/shared/visual/state-tag';
 import { LayoutService } from '@/app/layout/service/layout.service';
+import { SessaoHeroi } from '@/app/shared/sessao/sessao-heroi';
 
 /**
  * Painel inicial do tenant selecionado.
@@ -22,8 +23,11 @@ import { LayoutService } from '@/app/layout/service/layout.service';
 @Component({
     selector: 'app-dashboard',
     standalone: true,
-    imports: [CommonModule, RouterModule, ButtonModule, ChartModule, TableModule, SkeletonModule, KpiCard, PageHeader, StateTag],
+    imports: [SessaoHeroi, CommonModule, RouterModule, ButtonModule, ChartModule, TableModule, SkeletonModule, KpiCard, PageHeader, StateTag],
     template: `
+        <!-- Boas-vindas + sessão (mesmo cabeçalho do CSLab, CardsControl e BackOffices) -->
+        <app-sessao-heroi class="mb-6" />
+
         <app-page-header title="Painel" [subtitle]="ctx.tenant()?.name ? 'Tenant ' + ctx.tenant()?.name : 'Selecione um tenant no topo da tela'" icon="pi pi-chart-bar">
             <p-button label="Atualizar" icon="pi pi-refresh" severity="secondary" [outlined]="true" (onClick)="carregar()" [loading]="carregando()" />
         </app-page-header>

@@ -1,0 +1,669 @@
+// ============================================================================
+//  Cabeçalho de boas-vindas (app-sessao-heroi) — adotado em 11/12/2026, igual
+//  ao do CSLab WEB, do CardsControl e dos BackOffices. Usa as cores do tema
+//  (--p-primary-*, --surface-card, --text-color) e funciona nos modos claro e
+//  escuro (.app-dark).
+// ============================================================================
+
+// ── Cabeçalho de boas-vindas da página inicial (app-sessao-heroi) ─────────
+//
+// Visual de 11/12/2026: superfície do tema (claro e escuro) com brilhos suaves da cor
+// primária, filete em gradiente no topo, avatar com anel em gradiente, saudação maior com
+// o nome em gradiente e relógio grande. Os blocos da sessão ganharam fonte maior, ícone
+// em "pílula" colorida por assunto (--tom) e elevação ao passar o mouse.
+//
+// Cores por bloco (--tom): acesso = céu, sessão = turquesa, validade = violeta,
+// licença = esmeralda (âmbar/vermelho conforme o nível), renovar = cor primária.
+// Avisos (≤ 5 min, senhas incorretas, crítico) trocam o --tom e tingem o bloco inteiro.
+.cs-welcome {
+    --cs-w-borda: rgba(15, 23, 42, 0.08);
+    --cs-w-tile: rgba(15, 23, 42, 0.025);
+    --cs-w-tile-hover: rgba(15, 23, 42, 0.05);
+    --cs-w-chip: rgba(15, 23, 42, 0.05);
+    --cs-w-divisor: rgba(15, 23, 42, 0.07);
+
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    padding: 1.75rem 1.85rem 1.6rem;
+    border-radius: 1.25rem;
+    color: var(--text-color);
+    background:
+        radial-gradient(38rem 16rem at 100% 0%, color-mix(in srgb, var(--p-primary-500) 14%, transparent), transparent 70%),
+        radial-gradient(28rem 14rem at 0% 100%, rgba(45, 212, 191, 0.08), transparent 70%),
+        var(--surface-card);
+    border: 1px solid var(--cs-w-borda);
+    box-shadow:
+        0 1px 2px rgba(15, 23, 42, 0.04),
+        0 20px 40px -28px color-mix(in srgb, var(--p-primary-500) 55%, transparent);
+
+    // Filete em gradiente no topo do cartão
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0 0 auto 0;
+        height: 3px;
+        background: linear-gradient(90deg, var(--p-primary-500), #2dd4bf 55%, transparent);
+        pointer-events: none;
+    }
+
+    // Brilho difuso atrás do relógio
+    &::after {
+        content: '';
+        position: absolute;
+        right: -6rem;
+        top: -8rem;
+        width: 22rem;
+        height: 22rem;
+        border-radius: 50%;
+        background: var(--p-primary-500);
+        opacity: 0.08;
+        filter: blur(60px);
+        pointer-events: none;
+        z-index: -1;
+    }
+
+    &__top {
+        display: flex;
+        align-items: center;
+        gap: 1.25rem;
+    }
+
+    // Avatar com anel em gradiente (primária → turquesa)
+    &__avatar {
+        position: relative;
+        isolation: isolate;
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 4.5rem;
+        height: 4.5rem;
+        border-radius: 50%;
+        background: var(--surface-card);
+
+        &::before {
+            content: '';
+            position: absolute;
+            inset: -3px;
+            z-index: -1;
+            border-radius: 50%;
+            background: conic-gradient(from 200deg, var(--p-primary-400), #2dd4bf, var(--p-primary-600), var(--p-primary-400));
+        }
+
+        &::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            z-index: -1;
+            border-radius: 50%;
+            background: var(--surface-card);
+        }
+
+        > logo,
+        > logo-custom {
+            display: block;
+            width: 2.9rem;
+            height: 2.9rem;
+
+            svg {
+                width: 100%;
+                height: 100%;
+            }
+        }
+
+        // Foto do usuário (quando cadastrada) ocupa o círculo inteiro
+        > img {
+            width: calc(100% - 6px);
+            height: calc(100% - 6px);
+            border-radius: 50%;
+            object-fit: cover;
+        }
+    }
+
+    &__status {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        width: 1.05rem;
+        height: 1.05rem;
+        border-radius: 50%;
+        background: #14b8a6;
+        box-shadow: 0 0 0 3px var(--surface-card);
+        animation: cs-welcome-pulso 2.4s ease-in-out infinite;
+    }
+
+    &__who {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        gap: 0.3rem;
+        min-width: 0;
+    }
+
+    &__hello {
+        font-size: 1.7rem;
+        font-weight: 600;
+        line-height: 1.2;
+        letter-spacing: -0.02em;
+
+        strong {
+            font-weight: 800;
+            background: linear-gradient(90deg, var(--p-primary-500), #14b8a6);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        i {
+            margin-right: 0.4rem;
+            font-size: 1.2rem;
+            color: #f59e0b;
+            vertical-align: 0.1em;
+        }
+    }
+
+    &__date {
+        font-size: 0.98rem;
+        color: var(--text-color-secondary);
+
+        &::first-letter {
+            text-transform: uppercase;
+        }
+    }
+
+    &__badges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-top: 0.45rem;
+    }
+
+    &__badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        max-width: 100%;
+        padding: 0.32rem 0.8rem;
+        overflow: hidden;
+        border-radius: 999px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        color: var(--text-color);
+        background: var(--cs-w-chip);
+        border: 1px solid var(--cs-w-borda);
+
+        > i {
+            font-size: 0.78rem;
+            color: var(--p-primary-500);
+        }
+
+        &--online {
+            color: #0f766e;
+            background: rgba(20, 184, 166, 0.12);
+            border-color: rgba(20, 184, 166, 0.3);
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+
+            > i {
+                font-size: 0.5rem;
+                color: #14b8a6;
+            }
+        }
+
+        // Selo de saúde das licenças (ponto colorido pelo nível)
+        &--nivel {
+            --nivel: #10b981;
+
+            &::before {
+                content: '';
+                width: 0.5rem;
+                height: 0.5rem;
+                border-radius: 50%;
+                background: var(--nivel);
+                box-shadow: 0 0 0 3px color-mix(in srgb, var(--nivel) 25%, transparent);
+            }
+
+            &[data-nivel='vazio'] {
+                --nivel: #94a3b8;
+            }
+            &[data-nivel='atencao'] {
+                --nivel: #f59e0b;
+            }
+            &[data-nivel='critico'] {
+                --nivel: #ef4444;
+            }
+        }
+    }
+
+    &__lado {
+        display: flex;
+        flex: 0 0 auto;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    &__acao {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        height: 2.9rem;
+        padding: 0 1.1rem;
+        border-radius: 0.9rem;
+        font: inherit;
+        font-size: 0.92rem;
+        font-weight: 600;
+        color: var(--text-color);
+        background: var(--cs-w-chip);
+        border: 1px solid var(--cs-w-borda);
+        cursor: pointer;
+        transition: background-color 0.2s, border-color 0.2s, transform 0.2s;
+
+        i {
+            font-size: 0.92rem;
+            color: var(--p-primary-500);
+        }
+
+        &:enabled:hover {
+            border-color: var(--p-primary-500);
+            background: color-mix(in srgb, var(--p-primary-500) 10%, transparent);
+            transform: translateY(-1px);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--p-primary-500);
+            outline-offset: 2px;
+        }
+
+        &:disabled {
+            cursor: progress;
+            opacity: 0.75;
+        }
+    }
+
+    &__clock {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        padding: 0.6rem 1.1rem;
+        border-radius: 0.9rem;
+        line-height: 1.05;
+        background: var(--cs-w-chip);
+        border: 1px solid var(--cs-w-borda);
+
+        strong {
+            font-size: 2.35rem;
+            font-weight: 700;
+            letter-spacing: -0.03em;
+            font-variant-numeric: tabular-nums;
+        }
+
+        span {
+            margin-top: 0.15rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: capitalize;
+            color: var(--text-color-secondary);
+        }
+    }
+
+    &__grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+        gap: 1rem;
+        margin-top: 1.5rem;
+        padding-top: 1.4rem;
+        border-top: 1px solid var(--cs-w-divisor);
+    }
+
+    &__tile {
+        --tom: var(--p-primary-500);
+
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 0.9rem;
+        min-width: 0;
+        padding: 1rem 1.1rem;
+        border-radius: 1rem;
+        font-family: inherit;
+        text-align: left;
+        color: var(--text-color);
+        background: var(--cs-w-tile);
+        border: 1px solid var(--cs-w-borda);
+        transition: background-color 0.2s, border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+
+        > i {
+            flex: 0 0 auto;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 2.9rem;
+            height: 2.9rem;
+            border-radius: 0.85rem;
+            font-size: 1.2rem;
+            color: var(--tom);
+            background: color-mix(in srgb, var(--tom) 14%, transparent);
+            border: 1px solid color-mix(in srgb, var(--tom) 28%, transparent);
+        }
+
+        > div {
+            display: flex;
+            flex: 1 1 auto;
+            flex-direction: column;
+            gap: 0.15rem;
+            min-width: 0;
+        }
+
+        span {
+            font-size: 0.76rem;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--text-color-secondary);
+        }
+
+        strong {
+            overflow: hidden;
+            font-size: 1.22rem;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            font-variant-numeric: tabular-nums;
+        }
+
+        // O detalhe quebra linha em vez de ser cortado (ex.: validade da licença)
+        small {
+            font-size: 0.82rem;
+            line-height: 1.35;
+            overflow-wrap: anywhere;
+            color: var(--text-color-secondary);
+        }
+
+        // Tons por assunto
+        &--acesso {
+            --tom: #0ea5e9;
+        }
+        &--sessao {
+            --tom: #14b8a6;
+        }
+        &--validade {
+            --tom: #8b5cf6;
+        }
+        &--licenca {
+            --tom: #10b981;
+        }
+    }
+
+    &__tempo {
+        font-size: 1.6rem !important;
+        line-height: 1.1;
+    }
+
+    &__meter {
+        height: 0.4rem;
+        margin-top: 0.45rem;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--tom) 16%, transparent);
+        overflow: hidden;
+
+        > span {
+            display: block;
+            height: 100%;
+            border-radius: inherit;
+            background: linear-gradient(90deg, color-mix(in srgb, var(--tom) 55%, #ffffff), var(--tom));
+            transition: width 0.6s ease;
+        }
+    }
+
+    // Blocos clicáveis: elevação e borda no tom ao passar o mouse
+    &__tile--link,
+    &__renovar {
+        cursor: pointer;
+        text-decoration: none;
+
+        &:hover:not(:disabled) {
+            transform: translateY(-2px);
+            background: var(--cs-w-tile-hover);
+            border-color: color-mix(in srgb, var(--tom) 55%, transparent);
+            box-shadow: 0 14px 28px -20px var(--tom);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--tom);
+            outline-offset: 2px;
+        }
+    }
+
+    // Renovar sessão: chamada para ação, borda tracejada na cor primária
+    &__renovar {
+        --tom: var(--p-primary-500);
+        border-style: dashed;
+        border-color: color-mix(in srgb, var(--tom) 45%, transparent);
+        background: color-mix(in srgb, var(--tom) 6%, transparent);
+
+        strong {
+            color: var(--tom);
+        }
+
+        &:disabled {
+            cursor: progress;
+            opacity: 0.7;
+        }
+    }
+
+    // Senhas incorretas desde o último acesso / licença em atenção
+    &__tile--alerta {
+        --tom: #f59e0b;
+        background: rgba(245, 158, 11, 0.1);
+        border-color: rgba(245, 158, 11, 0.45);
+    }
+
+    // ≤ 5 min: bloco da sessão em laranja
+    &--aviso .cs-welcome__tile--sessao {
+        --tom: #f97316;
+        background: rgba(249, 115, 22, 0.1);
+        border-color: rgba(249, 115, 22, 0.5);
+    }
+
+    .cs-welcome__tile--critico {
+        --tom: #ef4444;
+        background: rgba(239, 68, 68, 0.1) !important;
+        border-color: rgba(239, 68, 68, 0.55) !important;
+    }
+}
+
+// Modo escuro: mesma estrutura, contrastes ajustados ao fundo escuro
+.app-dark .cs-welcome {
+    --cs-w-borda: rgba(255, 255, 255, 0.08);
+    --cs-w-tile: rgba(255, 255, 255, 0.03);
+    --cs-w-tile-hover: rgba(255, 255, 255, 0.06);
+    --cs-w-chip: rgba(255, 255, 255, 0.05);
+    --cs-w-divisor: rgba(255, 255, 255, 0.07);
+
+    background:
+        radial-gradient(38rem 16rem at 100% 0%, color-mix(in srgb, var(--p-primary-500) 16%, transparent), transparent 70%),
+        radial-gradient(28rem 14rem at 0% 100%, rgba(45, 212, 191, 0.07), transparent 70%),
+        var(--surface-card);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.04),
+        0 24px 48px -30px rgba(0, 0, 0, 0.8);
+
+    &::after {
+        opacity: 0.14;
+    }
+
+    .cs-welcome__hello {
+        strong {
+            background-image: linear-gradient(90deg, var(--p-primary-300), #5eead4);
+        }
+
+        i {
+            color: #fcd34d;
+        }
+    }
+
+    .cs-welcome__badge {
+        > i {
+            color: var(--p-primary-400);
+        }
+
+        &--online {
+            color: #5eead4;
+            background: rgba(45, 212, 191, 0.1);
+            border-color: rgba(45, 212, 191, 0.28);
+
+            > i {
+                color: #2dd4bf;
+            }
+        }
+    }
+
+    .cs-welcome__acao i {
+        color: var(--p-primary-400);
+    }
+
+    .cs-welcome__tile {
+        &--acesso {
+            --tom: #38bdf8;
+        }
+        &--sessao {
+            --tom: #2dd4bf;
+        }
+        &--validade {
+            --tom: #a78bfa;
+        }
+        &--licenca {
+            --tom: #34d399;
+        }
+
+        > i {
+            background: color-mix(in srgb, var(--tom) 16%, transparent);
+        }
+    }
+
+    .cs-welcome__renovar {
+        --tom: var(--p-primary-400);
+    }
+
+    .cs-welcome__tile--alerta {
+        --tom: #fbbf24;
+        background: rgba(251, 191, 36, 0.08);
+        border-color: rgba(251, 191, 36, 0.4);
+    }
+
+    &.cs-welcome--aviso .cs-welcome__tile--sessao {
+        --tom: #fb923c;
+        background: rgba(251, 146, 60, 0.09);
+        border-color: rgba(251, 146, 60, 0.45);
+    }
+
+    .cs-welcome__tile--critico {
+        --tom: #f87171;
+        background: rgba(239, 68, 68, 0.1) !important;
+        border-color: rgba(239, 68, 68, 0.5) !important;
+    }
+}
+
+@keyframes cs-welcome-pulso {
+    0%,
+    100% {
+        box-shadow: 0 0 0 3px var(--surface-card), 0 0 0 3px rgba(20, 184, 166, 0.45);
+    }
+    50% {
+        box-shadow: 0 0 0 3px var(--surface-card), 0 0 0 8px rgba(20, 184, 166, 0);
+    }
+}
+
+@media screen and (max-width: 991px) {
+    .cs-welcome {
+        &__hello {
+            font-size: 1.45rem;
+        }
+
+        &__clock strong {
+            font-size: 2rem;
+        }
+    }
+}
+
+@media screen and (max-width: 767px) {
+    .cs-welcome__acao span {
+        display: none;
+    }
+}
+
+@media screen and (max-width: 575px) {
+    .cs-welcome {
+        padding: 1.25rem 1.1rem;
+
+        &__top {
+            flex-wrap: wrap;
+            gap: 0.9rem;
+        }
+
+        &__clock {
+            display: none;
+        }
+
+        &__lado {
+            margin-left: auto;
+        }
+
+        &__hello {
+            font-size: 1.2rem;
+        }
+
+        &__avatar {
+            width: 3.4rem;
+            height: 3.4rem;
+
+            > logo,
+        > logo-custom {
+                width: 2.2rem;
+                height: 2.2rem;
+            }
+        }
+
+        // Uma coluna no celular: dois blocos lado a lado cortavam datas e rótulos
+        &__grid {
+            grid-template-columns: 1fr;
+            gap: 0.6rem;
+        }
+
+        &__tile {
+            padding: 0.8rem;
+            gap: 0.65rem;
+
+            > i {
+                width: 2.4rem;
+                height: 2.4rem;
+                font-size: 1rem;
+            }
+
+            strong {
+                font-size: 1.05rem;
+            }
+        }
+
+        &__tempo {
+            font-size: 1.3rem !important;
+        }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cs-welcome__status {
+        animation: none !important;
+    }
+
+    .cs-welcome__renovar:hover,
+    .cs-welcome__tile--link:hover,
+    .cs-welcome__acao:enabled:hover {
+        transform: none !important;
+    }
+}
