@@ -77,7 +77,7 @@ class _PainelPageState extends State<PainelPage> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
         // Boas-vindas + sessão (o cabeçalho do painel web, igual nos sistemas).
-        const CabecalhoBoasVindas(),
+        CabecalhoBoasVindas(aoAtualizar: _carregar),
         const SizedBox(height: 12),
         const TituloSecao('Dispositivos'),
         _grade([

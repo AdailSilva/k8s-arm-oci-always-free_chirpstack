@@ -12,13 +12,35 @@ import 'package:chirpstack_manager/core/auth/sessao.dart';
 /// Os textos reduzem em vez de serem cortados (premissa dos apps): títulos e valores numa linha
 /// só com FittedBox, detalhes com quebra de linha.
 class CabecalhoBoasVindas extends StatefulWidget {
-  const CabecalhoBoasVindas({super.key});
+  const CabecalhoBoasVindas({super.key, this.aoAtualizar});
+
+  /// Releitura da tela inicial (21/12/2026): com ela, o cabeçalho mostra o botão "Atualizar" ao
+  /// lado da saudação — o mesmo do painel web, ao lado do relógio. O botão gira até o Future
+  /// terminar e guarda o horário da última atualização.
+  final Future<void> Function()? aoAtualizar;
 
   @override
   State<CabecalhoBoasVindas> createState() => _CabecalhoBoasVindasState();
 }
 
 class _CabecalhoBoasVindasState extends State<CabecalhoBoasVindas> {
+  bool _atualizando = false;
+  DateTime? _atualizadoEm;
+
+  Future<void> _atualizar() async {
+    final acao = widget.aoAtualizar;
+    if (acao == null || _atualizando) return;
+    setState(() => _atualizando = true);
+    try {
+      await acao();
+      _atualizadoEm = DateTime.now();
+    } catch (_) {
+      // A própria tela mostra o erro da releitura.
+    } finally {
+      if (mounted) setState(() => _atualizando = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -74,6 +96,10 @@ class _CabecalhoBoasVindasState extends State<CabecalhoBoasVindas> {
                   ],
                 ),
               ),
+              if (widget.aoAtualizar != null) ...[
+                const SizedBox(width: 10),
+                _BotaoAtualizar(atualizando: _atualizando, atualizadoEm: _atualizadoEm, aoTocar: _atualizar),
+              ],
             ],
           ),
           const SizedBox(height: 12),
@@ -292,6 +318,69 @@ class _Bloco extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Botão "Atualizar" do cabeçalho (21/12/2026) — o mesmo do painel web, ao lado da saudação:
+/// pílula translúcida com ícone (girando enquanto relê) e o horário da última atualização.
+/// O texto reduz em vez de ser cortado (premissa dos apps).
+class _BotaoAtualizar extends StatelessWidget {
+  const _BotaoAtualizar({required this.atualizando, required this.atualizadoEm, required this.aoTocar});
+
+  final bool atualizando;
+  final DateTime? atualizadoEm;
+  final VoidCallback aoTocar;
+
+  static String _hora(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) {
+    const tom = Color(0xFF93C5FD);
+    final raio = BorderRadius.circular(14);
+    final em = atualizadoEm;
+    return Tooltip(
+      message: em == null ? 'Atualizar esta tela' : 'Atualizado às ${_hora(em)}',
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 104),
+        child: Material(
+          color: Colors.white.withValues(alpha: 0.10),
+          borderRadius: raio,
+          child: InkWell(
+            borderRadius: raio,
+            onTap: atualizando ? null : aoTocar,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                borderRadius: raio,
+                border: Border.all(color: tom.withValues(alpha: 0.45)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: atualizando
+                        ? const Padding(
+                            padding: EdgeInsets.all(2),
+                            child: CircularProgressIndicator(strokeWidth: 2.2, color: tom),
+                          )
+                        : const Icon(Icons.refresh, size: 20, color: tom),
+                  ),
+                  const SizedBox(height: 4),
+                  _Linha(
+                    atualizando ? 'Atualizando…' : 'Atualizar',
+                    const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                  if (em != null)
+                    _Linha(_hora(em), const TextStyle(color: Color(0xFFCBD5E1), fontSize: 10.5)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

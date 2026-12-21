@@ -5,6 +5,7 @@ import { ButtonModule } from 'primeng/button';
 import { ChartModule } from 'primeng/chart';
 import { TableModule } from 'primeng/table';
 import { SkeletonModule } from 'primeng/skeleton';
+import { TooltipModule } from 'primeng/tooltip';
 import { ChirpstackService } from '@/app/core/http/chirpstack.service';
 import { GatewayListItem, Resumo } from '@/app/core/http/models';
 import { TenantContextService } from '@/app/core/tenant/tenant-context.service';
@@ -23,14 +24,28 @@ import { SessaoHeroi } from '@/app/shared/sessao/sessao-heroi';
 @Component({
     selector: 'app-dashboard',
     standalone: true,
-    imports: [SessaoHeroi, CommonModule, RouterModule, ButtonModule, ChartModule, TableModule, SkeletonModule, KpiCard, PageHeader, StateTag],
+    imports: [SessaoHeroi, CommonModule, RouterModule, ButtonModule, ChartModule, TableModule, SkeletonModule, TooltipModule, KpiCard, PageHeader, StateTag],
     template: `
         <!-- Boas-vindas + sessão (mesmo cabeçalho do CSLab, CardsControl e BackOffices) -->
-        <app-sessao-heroi class="mb-6" />
+        <app-sessao-heroi class="mb-6">
+                <!-- ATUALIZAR (21/12/2026): mesmo botão do cabeçalho do CSLab, dos BackOffices e dos demais
+                     sistemas — relê os indicadores desta tela sem recarregar a página. -->
+                <button
+                    heroi-acoes
+                    type="button"
+                    class="cs-welcome__acao"
+                    [disabled]="atualizando()"
+                    [pTooltip]="ultimaAtualizacao() ? 'Atualizado às ' + (ultimaAtualizacao() | date: 'HH:mm:ss') : 'Atualizar o painel'"
+                    tooltipPosition="bottom"
+                    aria-label="Atualizar o painel"
+                    (click)="atualizar()"
+                >
+                    <i class="pi" [ngClass]="atualizando() ? 'pi-spin pi-spinner' : 'pi-refresh'"></i><span>Atualizar</span>
+                </button>
+            </app-sessao-heroi>
 
-        <app-page-header title="Painel" [subtitle]="ctx.tenant()?.name ? 'Tenant ' + ctx.tenant()?.name : 'Selecione um tenant no topo da tela'" icon="pi pi-chart-bar">
-            <p-button label="Atualizar" icon="pi pi-refresh" severity="secondary" [outlined]="true" (onClick)="carregar()" [loading]="carregando()" />
-        </app-page-header>
+        <!-- O "Atualizar" desta tela fica no cabeçalho de boas-vindas, ao lado do relógio (21/12/2026). -->
+        <app-page-header title="Painel" [subtitle]="ctx.tenant()?.name ? 'Tenant ' + ctx.tenant()?.name : 'Selecione um tenant no topo da tela'" icon="pi pi-chart-bar" />
 
         @if (!ctx.tenantId()) {
             <div class="card text-center py-12 text-surface-500">
@@ -127,6 +142,9 @@ export class Dashboard {
     gateways = signal<GatewayListItem[]>([]);
     carregando = signal(false);
     relativo = tempoRelativo;
+    /** O botão "Atualizar" do cabeçalho de boas-vindas acompanha a carga da tela (21/12/2026). */
+    atualizando = this.carregando;
+    ultimaAtualizacao = signal<Date | null>(null);
 
     constructor() {
         effect(() => {
@@ -138,6 +156,11 @@ export class Dashboard {
                 }
             });
         });
+    }
+
+    /** "Atualizar" do cabeçalho: relê o resumo e os gateways do tenant selecionado. */
+    atualizar(): void {
+        this.carregar();
     }
 
     carregar(): void {
@@ -154,6 +177,7 @@ export class Dashboard {
             next: (r) => {
                 this.gateways.set(r.result);
                 this.carregando.set(false);
+                this.ultimaAtualizacao.set(new Date());
             },
             error: () => this.carregando.set(false)
         });
