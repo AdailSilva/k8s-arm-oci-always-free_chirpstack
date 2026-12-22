@@ -76,6 +76,15 @@ const DESCRICAO_FORMATO: Record<string, string> = {
                         </div>
                     </div>
                     <div class="flex items-center gap-2">
+                        @if (j.emAndamento && j.tipo === 'BACKUP') {
+                            @if (confirmandoInterrupcao()) {
+                                <span class="text-sm">Interromper este backup?</span>
+                                <p-button label="Não" severity="secondary" [text]="true" size="small" (onClick)="confirmandoInterrupcao.set(false)" />
+                                <p-button label="Sim, interromper" icon="pi pi-stop-circle" severity="danger" size="small" (onClick)="interromper(j)" />
+                            } @else {
+                                <p-button [label]="interrompendo() ? 'Interrompendo...' : 'Interromper backup'" icon="pi pi-stop-circle" severity="danger" [outlined]="true" size="small" [loading]="interrompendo()" (onClick)="confirmandoInterrupcao.set(true)" />
+                            }
+                        }
                         @if (!j.emAndamento) {
                             <p-button icon="pi pi-times" [text]="true" [rounded]="true" severity="secondary" (onClick)="job.set(null)" pTooltip="Fechar" />
                         }
@@ -409,6 +418,8 @@ export class Backup implements OnInit {
     pastaLocal = signal<PastaLocalApi.PastaLocal | null>(null);
     avisoPasta = signal('');
     gravacaoLocal = signal<{ ok: boolean; texto: string } | null>(null);
+    confirmandoInterrupcao = signal(false);
+    interrompendo = signal(false);
     readonly pastaSuportada = typeof window !== 'undefined' && PastaLocalApi.suportado();
     /** Job manual que deve ser gravado na pasta local quando terminar. */
     private jobParaPasta: string | null = null;
@@ -622,8 +633,25 @@ export class Backup implements OnInit {
         });
     }
 
+    /** Interrompe o backup; o desfecho chega pela consulta do job. */
+    interromper(j: BackupJob): void {
+        this.confirmandoInterrupcao.set(false);
+        this.interrompendo.set(true);
+        this.api.interromper(j.id).subscribe({
+            next: () => {
+                this.jobParaPasta = null;
+            },
+            error: (e) => {
+                this.interrompendo.set(false);
+                this.notify.erro(e);
+            }
+        });
+    }
+
     /** Acompanha um job até terminar (consulta a cada 1,5 s). */
     acompanhar(j: BackupJob): void {
+        this.confirmandoInterrupcao.set(false);
+        this.interrompendo.set(false);
         this.job.set(j);
         this.pararPoll();
         const consultar = () => {
@@ -653,6 +681,8 @@ export class Backup implements OnInit {
             this.notify.sucesso(j.mensagem ?? 'Concluído.');
         } else if (j.status === 'PARCIAL') {
             this.notify.aviso(j.mensagem ?? 'Concluído com avisos.');
+        } else if (j.mensagem?.startsWith('Backup interrompido')) {
+            this.notify.info(j.mensagem);
         } else if (j.status === 'ERRO') {
             this.notify.erro(new Error(j.erro ? `${j.mensagem} ${j.erro}` : (j.mensagem ?? 'Falhou.')));
         }

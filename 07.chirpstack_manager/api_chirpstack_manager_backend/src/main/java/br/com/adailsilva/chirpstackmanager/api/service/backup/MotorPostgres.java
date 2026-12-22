@@ -141,7 +141,14 @@ class MotorPostgres implements MotorBackup {
             env.put("PGAPPNAME", "chirpstack-manager-backup");
             Process p = pb.start();
             Duration limite = props.tempoLimite();
-            if (!p.waitFor(limite.toMillis(), TimeUnit.MILLISECONDS)) {
+            boolean terminou;
+            try {
+                terminou = p.waitFor(limite.toMillis(), TimeUnit.MILLISECONDS);
+            } catch (InterruptedException e) {
+                p.destroyForcibly();   // "Interromper backup": o utilitário não pode continuar sozinho
+                throw e;
+            }
+            if (!terminou) {
                 p.destroyForcibly();
                 throw new IOException(rotulo + " passou do tempo limite de " + limite.toMinutes() + " minutos.");
             }

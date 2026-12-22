@@ -64,6 +64,9 @@ export class BackupService {
     job(id: string): Observable<BackupJob> {
         return this.http.get<BackupJob>(`${this.base}/jobs/${id}`);
     }
+    interromper(id: string): Observable<BackupJob> {
+        return this.http.post<BackupJob>(`${this.base}/jobs/${id}/interromper`, {});
+    }
     historico(limite = 50, agendados = false): Observable<BackupJob[]> {
         return this.http.get<BackupJob[]>(`${this.base}/jobs`, { params: { limite, agendados } });
     }

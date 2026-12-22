@@ -141,6 +141,17 @@ public class BackupController {
         return JobResponse.of(service.job(id));
     }
 
+    /** Interrompe um backup em andamento. */
+    @PostMapping("/jobs/{id}/interromper")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public JobResponse interromper(@PathVariable @Pattern(regexp = Ids.UUID) String id,
+                                   @AuthenticationPrincipal Jwt jwt, HttpServletRequest http) {
+        BackupJob job = service.interromper(id);
+        auditoria.registrar(jwt.getSubject(), "INTERROMPER_BACKUP", "/backup/jobs/" + id + "/interromper", "POST", 202,
+                true, null, ClientInfo.ip(http));
+        return JobResponse.of(job);
+    }
+
     @GetMapping("/jobs")
     public List<JobResponse> historico(@RequestParam(defaultValue = "50") int limite,
                                        @RequestParam(defaultValue = "false") boolean agendados) {

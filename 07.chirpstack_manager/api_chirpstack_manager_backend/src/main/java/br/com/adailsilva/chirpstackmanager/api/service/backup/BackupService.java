@@ -131,6 +131,12 @@ public class BackupService {
     /** Trava local; a verificação no banco cobre as outras réplicas. */
     private final AtomicBoolean ocupado = new AtomicBoolean(false);
 
+    /** Execução em andamento nesta instância (no máximo uma, ver {@link #ocupado}). */
+    private volatile String jobRodando;
+    private volatile Thread threadRodando;
+    /** Backup que o usuário mandou interromper. */
+    private volatile String jobInterrompido;
+
     public BackupService(BackupProperties props, BackupJobRepository jobs, TransactionTemplate tx,
                          GoogleDriveService drive, SessaoService sessoes, ObjectProvider<Flyway> flyway,
                          DataSource dataSource,
@@ -311,6 +317,42 @@ public class BackupService {
         return job;
     }
 
+    /**
+     * Interrompe um backup em andamento, a pedido do usuário. O encerramento é assíncrono: a
+     * consulta do job mostra o desfecho. Restauração não pode ser interrompida.
+     */
+    public BackupJob interromper(String id) {
+        BackupJob j = job(id);
+        if (j.getTipo() != Tipo.BACKUP) {
+            throw new BusinessException(HttpStatus.CONFLICT,
+                    "Uma restauração não pode ser interrompida: o banco ficaria pela metade.");
+        }
+        if (!j.isEmAndamento()) {
+            return j;
+        }
+        Thread t = threadRodando;
+        if (t == null || !id.equals(jobRodando)) {
+            throw new BusinessException(HttpStatus.CONFLICT, instancia.equals(j.getInstancia())
+                    ? "O backup ainda está iniciando. Tente de novo em alguns segundos."
+                    : "Este backup está rodando em outra instância da API (" + j.getInstancia() + "). Tente de novo.");
+        }
+        atualizar(id, x -> {
+            if (x.isEmAndamento()) {
+                x.setMensagem("Interrompendo o backup...");
+            }
+        });
+        jobInterrompido = id;
+        t.interrupt();
+        log.info("Interrupção do backup {} pedida pelo usuário.", id);
+        return job(id);
+    }
+
+    private void pararSeInterrompido(String jobId) throws InterruptedException {
+        if (jobId.equals(jobInterrompido)) {
+            throw new InterruptedException("Interrompido pelo usuário.");
+        }
+    }
+
     /** Horário agendado que não rodou porque já havia outra operação em andamento. */
     public void registrarIgnorado(Instant agendadoPara, String motivo) {
         tx.executeWithoutResult(st -> {
@@ -327,6 +369,7 @@ public class BackupService {
                                 boolean destinoServidor, int retencaoDias, int manterMinimo) {
         List<Path> gerados = new ArrayList<>();
         Path dirTemp = null;
+        boolean completo = false;
         try {
             atualizar(jobId, j -> {
                 j.setStatus(Status.EXECUTANDO);
@@ -345,14 +388,17 @@ public class BackupService {
             for (int i = 0; i < formatos.size(); i++) {
                 String formato = formatos.get(i);
                 Path destino = dir.resolve(props.prefixoArquivo() + "_" + carimbo + "." + formato);
+                pararSeInterrompido(jobId);
                 gerarArquivo(formato, destino);
                 gerados.add(destino);
+                pararSeInterrompido(jobId);
                 int prog = 10 + (60 * (i + 1) / formatos.size());
                 atualizar(jobId, j -> {
                     j.setProgresso(prog);
                     j.setMensagem("Arquivo ." + formato + " gerado");
                 });
             }
+            completo = true;
             long total = 0;
             for (Path p : gerados) {
                 total += Files.size(p);
@@ -371,7 +417,11 @@ public class BackupService {
                     j.setMensagem("Enviando ao Google Drive");
                     j.setDriveStatus("ENVIANDO");
                 });
+                pararSeInterrompido(jobId);
                 envio = drive.enviar(gerados);
+                if (!envio.sucesso()) {
+                    pararSeInterrompido(jobId);
+                }
                 ResultadoEnvio d = envio;
                 atualizar(jobId, j -> {
                     j.setDriveStatus(d.sucesso() ? "SUCESSO" : "ERRO");
@@ -385,9 +435,13 @@ public class BackupService {
                     j.setMensagem("Enviando ao servidor SFTP");
                     j.setSftpStatus("ENVIANDO");
                 });
+                pararSeInterrompido(jobId);
                 envioSftp = sftp != null ? sftp.enviar(gerados)
                         : new SftpService.ResultadoEnvio(false, "SFTP indisponível.", 0, 0);
                 SftpService.ResultadoEnvio f = envioSftp;
+                if (!f.sucesso()) {
+                    pararSeInterrompido(jobId);
+                }
                 atualizar(jobId, j -> {
                     j.setSftpStatus(f.sucesso() ? "SUCESSO" : "ERRO");
                     j.setSftpMensagem(f.mensagem());
@@ -444,6 +498,11 @@ public class BackupService {
             });
             log.info("Backup {} concluído: {} ({})", jobId, nomes, status);
         } catch (Exception e) {
+            if (jobId.equals(jobInterrompido)) {
+                Thread.interrupted();   // limpa o sinal: o que vem agora ainda usa o banco
+                encerrarInterrompido(jobId, gerados, completo && destinoServidor);
+                return;
+            }
             log.error("Backup {} falhou", jobId, e);
             for (Path p : gerados) {
                 apagarSilencioso(p);
@@ -454,6 +513,40 @@ public class BackupService {
                 apagarArvore(dirTemp);
             }
         }
+    }
+
+    /**
+     * Interrompido durante a geração: os arquivos são apagados. Durante o envio, o backup já está
+     * completo: se o servidor é um dos destinos, a cópia fica e só o envio é cancelado.
+     */
+    private void encerrarInterrompido(String jobId, List<Path> gerados, boolean manter) {
+        if (!manter) {
+            gerados.forEach(BackupService::apagarSilencioso);
+        }
+        atualizar(jobId, j -> {
+            boolean enviado = "SUCESSO".equals(j.getDriveStatus()) || "SUCESSO".equals(j.getSftpStatus());
+            if (j.isEnviarDrive() && !"SUCESSO".equals(j.getDriveStatus()) && (manter || j.getDriveStatus() != null)) {
+                j.setDriveStatus("ERRO");
+                j.setDriveMensagem("Envio interrompido pelo usuário.");
+            }
+            if (j.isEnviarSftp() && !"SUCESSO".equals(j.getSftpStatus()) && (manter || j.getSftpStatus() != null)) {
+                j.setSftpStatus("ERRO");
+                j.setSftpMensagem("Envio interrompido pelo usuário.");
+            }
+            if (manter) {
+                j.setStatus(Status.PARCIAL);
+                j.setProgresso(100);
+                j.setMensagem("Envio interrompido pelo usuário. O backup está completo no servidor.");
+            } else {
+                j.setStatus(Status.ERRO);
+                j.setArquivos(List.of());
+                j.setTamanhoBytes(null);
+                j.setMensagem("Backup interrompido pelo usuário. Nenhum arquivo foi mantido no servidor."
+                        + (enviado ? " A cópia já enviada foi mantida no destino." : ""));
+            }
+            j.setFinalizadoEm(Instant.now());
+        });
+        log.info("Backup {} interrompido pelo usuário ({}).", jobId, manter ? "arquivos mantidos" : "arquivos apagados");
     }
 
     /** Gera num arquivo ".parcial" e renomeia no fim: a lista nunca mostra um backup pela metade. */
@@ -686,9 +779,14 @@ public class BackupService {
     private void executar(BackupJob job, Runnable tarefa) {
         try {
             executor.submit(() -> {
+                threadRodando = Thread.currentThread();
+                jobRodando = job.getId();
                 try {
                     tarefa.run();
                 } finally {
+                    jobRodando = null;
+                    threadRodando = null;
+                    jobInterrompido = null;
                     ocupado.set(false);
                 }
             });
