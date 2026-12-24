@@ -11,6 +11,15 @@ resources:
   - 03.chirpstack-meshcentral__ConfigMap.yaml
   - 04.chirpstack-meshcentral__Deployment.yaml
 
+# --- Tema da marca (login, cores e logo) ---
+configMapGenerator:
+  - name: chirpstack-meshcentral-tema
+    namespace: chirpstack-meshcentral
+    files:
+      - tema/chirpstack.css
+generatorOptions:
+  disableNameSuffixHash: true
+
 # --- Pin de versão (ÚNICO lugar para atualizar o MeshCentral / fazer rollback) ---
 # Tags em https://github.com/Ylianst/MeshCentral/pkgs/container/meshcentral
 images:

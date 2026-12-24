@@ -11,11 +11,17 @@
 #   - "newAccounts": false → sem auto-registro; o admin é criado via CLI
 #     (00.UsefulScripts/04.criar_administrador_chirpstack-meshcentral_script.sh).
 #
+#   - "userConsentFlags" → toda conexão pede autorização na estação e mostra a barra
+#     de privacidade. Sem resposta em 60 s (ou sem ninguém no computador), é recusada.
+#   - "siteStyle": 3 + "customFiles" → interface moderna com o tema da marca (tema/chirpstack.css).
+#
 # O sessionKey NÃO fica no Git: "__SESSION_KEY__" é trocado pelo initContainer do
 # Deployment pelo valor do Secret chirpstack-meshcentral-secret (chave SESSION_KEY),
 # gerado por 00.UsefulScripts/03.gerar_segredos_chirpstack-meshcentral_script.sh.
-# Alterar este ConfigMap depois da primeira subida não muda o config.json já
-# gravado no volume (o MeshCentral mantém o próprio arquivo).
+# ESTE ARQUIVO É A FONTE da configuração: a cada subida do pod o initContainer regrava o
+# config.json do volume a partir daqui, preservando só o sessionKey. Ajuste feito à mão no
+# volume se perde (a cópia anterior fica em config.json.anterior). Ao mudar algo aqui, troque
+# também a anotação "meshcentral/config" do Deployment, que é o que reinicia o pod.
 # ═══════════════════════════════════════════════════════════════════════════════
 apiVersion: v1
 kind: ConfigMap
@@ -49,7 +55,26 @@ data:
         "": {
           "title": "ChirpStack",
           "title2": "Suporte Remoto",
+          "siteStyle": 3,
+          "customFiles": {
+            "chirpstack": { "css": ["chirpstack.css"], "scope": ["all"] }
+          },
           "newAccounts": false,
+          "userConsentFlags": {
+            "desktopprompt": true,
+            "terminalprompt": true,
+            "fileprompt": true,
+            "desktopprivacybar": true
+          },
+          "consentMessages": {
+            "title": "ChirpStack Suporte",
+            "desktop": "{0} quer ver e controlar este computador. Permitir?",
+            "terminal": "{0} quer abrir o terminal deste computador. Permitir?",
+            "files": "{0} quer acessar os arquivos deste computador. Permitir?",
+            "consentTimeout": 60,
+            "autoAcceptOnTimeout": false
+          },
+          "desktopPrivacyBarText": "Acesso remoto em andamento: {0}",
           "minify": true,
           "agentCustomization": {
             "displayName": "ChirpStack Suporte",

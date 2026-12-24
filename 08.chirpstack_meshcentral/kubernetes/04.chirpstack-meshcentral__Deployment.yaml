@@ -4,11 +4,12 @@
 # Imagem oficial multi-arch (inclui arm64), com a versão fixada no
 # kustomization.yaml (newTag) — o ArgoCD aplica este arquivo a partir de lá.
 #
-# O initContainer grava o config.json no volume só na PRIMEIRA subida: copia o
-# ConfigMap trocando "__SESSION_KEY__" pelo SESSION_KEY do Secret. Nas seguintes,
-# mantém o arquivo do volume (o MeshCentral o atualiza sozinho) e só alinha o
-# endereço público ("cert" e "certUrl") com o do ConfigMap. A anotação
-# meshcentral/endereco reinicia o pod quando o endereço muda.
+# O initContainer regrava o config.json do volume a partir do ConfigMap a cada subida,
+# preservando o sessionKey (na primeira, usa o SESSION_KEY do Secret). As anotações
+# meshcentral/endereco e meshcentral/config reiniciam o pod quando mudam.
+#
+# O tema da marca (tema/chirpstack.css) entra por um ConfigMap gerado no kustomization.yaml e
+# montado na pasta de personalização do MeshCentral.
 # ═══════════════════════════════════════════════════════════════════════════════
 apiVersion: apps/v1
 kind: Deployment
@@ -30,6 +31,7 @@ spec:
         app: chirpstack-meshcentral-deployment
       annotations:
         meshcentral/endereco: mesh-chirpstack.adailsilva.com.br
+        meshcentral/config: "2026-12-24"
     spec:
       initContainers:
         - name: semear-config
@@ -45,16 +47,22 @@ spec:
             - -c
             - |
               set -e
+              # O sessionKey do volume e mantido: trocar derrubaria as sessoes abertas.
+              CHAVE=""
               if [ -f /data/config.json ]; then
-                echo "config.json ja existe no volume -- mantendo; so alinhando o endereco (cert/certUrl)."
-                CERT=$(grep '"cert":' /semente/config.json | head -1)
-                URL=$(grep '"certUrl":' /semente/config.json | head -1)
-                sed -i "s#^.*\"cert\":.*\$#${CERT}#; s#^.*\"certUrl\":.*\$#${URL}#" /data/config.json
-                grep -E '"cert"|"certUrl"' /data/config.json
-              else
-                echo "Primeira subida: gravando config.json a partir do ConfigMap."
-                sed "s/__SESSION_KEY__/${SESSION_KEY}/" /semente/config.json > /data/config.json
+                CHAVE=$(sed -n 's/^.*"sessionKey": *"\([A-Za-z0-9]*\)".*$/\1/p' /data/config.json | head -1)
               fi
+              [ -n "$CHAVE" ] || CHAVE="$SESSION_KEY"
+              sed "s/__SESSION_KEY__/${CHAVE}/" /semente/config.json > /data/config.json.novo
+              if [ ! -f /data/config.json ]; then
+                echo "Primeira subida: gravando config.json."
+              elif cmp -s /data/config.json /data/config.json.novo; then
+                echo "config.json sem mudancas."
+              else
+                cp /data/config.json /data/config.json.anterior
+                echo "config.json atualizado (copia anterior em config.json.anterior)."
+              fi
+              mv /data/config.json.novo /data/config.json
           volumeMounts:
             - name: dados
               mountPath: /data
@@ -81,6 +89,9 @@ spec:
             - name: dados
               mountPath: /opt/meshcentral/meshcentral-backups
               subPath: meshcentral-backups
+            - name: tema
+              mountPath: /opt/meshcentral/meshcentral-web/public/styles
+              readOnly: true
           startupProbe:
             httpGet:
               path: /
@@ -116,3 +127,6 @@ spec:
         - name: semente
           configMap:
             name: chirpstack-meshcentral-config
+        - name: tema
+          configMap:
+            name: chirpstack-meshcentral-tema

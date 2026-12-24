@@ -41,7 +41,8 @@ ou pelo *Run workflow* com `target=chirpstack-meshcentral`. Como os outros deplo
     ├── 04.chirpstack-meshcentral__Deployment.yaml      # 1 réplica, Recreate
     ├── 05.chirpstack-meshcentral__Service.yaml
     ├── 06.chirpstack-meshcentral__Ingress.yaml         # TLS pelo cert-manager (letsencrypt-prod)
-    └── kustomization.yaml                         # o que o ArgoCD aplica + versão da imagem
+    ├── tema/chirpstack.css                       # aparência da marca
+    └── kustomization.yaml                         # o que o ArgoCD aplica + versão da imagem + tema
 ```
 
 ## Dados
@@ -54,14 +55,29 @@ Um único volume no OCI FSS (`/FileSystem-K8S/chirpstack-meshcentral-data`, PV c
 | `meshcentral-files` | arquivos enviados nas sessões |
 | `meshcentral-backups` | backups automáticos (a cada 24 h, mantidos por 10 dias) |
 
-O `config.json` é gravado no volume só na **primeira subida** (o initContainer troca `__SESSION_KEY__`
-pelo valor do Secret `chirpstack-meshcentral-secret`). Depois disso o MeshCentral mantém o próprio arquivo:
-mudar o ConfigMap não altera uma instalação já inicializada. A exceção é o endereço público
-(`cert` e `certUrl`): a cada subida o initContainer o alinha com o ConfigMap, e a anotação
-`meshcentral/endereco` do Deployment reinicia o pod quando ele muda. Agentes instalados antes de uma
-troca de endereço precisam ser reinstalados.
+O `config.json` do volume é regravado a cada subida do pod a partir do ConfigMap
+(`03.chirpstack-meshcentral__ConfigMap.yaml`), que é a fonte da configuração; só o `sessionKey` do volume é
+preservado. Ajuste feito à mão no volume se perde, e a cópia anterior fica em `config.json.anterior`. Ao mudar o
+ConfigMap, troque também a anotação `meshcentral/config` do Deployment, que reinicia o pod. Se o endereço
+público (`cert`/`certUrl`) mudar, os agentes já instalados precisam ser reinstalados.
+
+## Aparência
+
+A interface moderna do MeshCentral (`siteStyle: 3`) usa o tema da marca, em `kubernetes/tema/chirpstack.css`:
+cores, login e logo de `brand/BRAND.md`, claro e escuro. O kustomize gera um ConfigMap com o arquivo e o Deployment
+o monta em `meshcentral-web/public/styles`. É só CSS: ao atualizar a versão do MeshCentral, confira as telas.
+O idioma segue o navegador; para fixar, use *Minha conta → Configurações de idioma*.
+
+## Consentimento na estação
+
+Toda conexão (tela, terminal ou arquivos) pede autorização a quem está no computador e mostra a barra
+de privacidade enquanto durar. Sem resposta em 60 segundos, ou sem ninguém no computador, a conexão é
+recusada. Vem do `config.json` (`userConsentFlags`).
 
 ## Primeiro acesso
+
+Até existir a primeira conta, a tela de login mostra "Create one", e **quem criar essa conta vira
+administrador**: rode o script abaixo logo depois do primeiro deploy.
 
 O auto-cadastro está desligado (`newAccounts: false`). Depois do primeiro deploy, crie o administrador:
 
